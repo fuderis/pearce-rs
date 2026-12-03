@@ -24,8 +24,6 @@ pub mod url {
     pub use urlencoding::{decode, decode_binary, encode, encode_binary};
 }
 
-pub use validator::{self, Validate, ValidationError};
-
 use crate::{Socket, http::SocketGuard, prelude::*};
 
 use axum::{Router, handler::Handler};

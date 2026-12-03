@@ -16,7 +16,6 @@ focusing on reducing boilerplate through "smart defaults" and internal automatio
 * **Smart Response Builders**: Methods like `.json()`, `.html()`, and `.stream()` automatically set the correct `Content-Type` and required headers.
 * **Automatic SSE Configuration**: Streaming responses come pre-configured with `no-cache`, `keep-alive`, and `nosniff` headers.
 * **Safe File Downloads**: Built-in attachment support with automatic `URL-encoding` for `non-ASCII` filenames.
-* **Declarative Validation**: Integration with the `Validate` trait for complex request-level schema logic.
 * **Simplified Headers**: Easy-to-use `Headers` extractor to avoid manual `HeaderMap` manipulation.
 * **Flexible Payloads**: Built-in support for `JSON` data parsing.
 
@@ -24,7 +23,7 @@ focusing on reducing boilerplate through "smart defaults" and internal automatio
 
 ### Server [feature `server`]
 ```rust
-use pearce::{Headers, Json, Query, Response, Server, Stream, Validate, ValidationError};
+use pearce::{Headers, Json, Query, Response, Server, Stream};
 
 use serde::{Deserialize, Serialize};
 use tokio::time;
@@ -88,29 +87,16 @@ async fn handle_waiter() -> Response {
 }
 ```
 
-#### Headers & Validation
+#### Headers
 
-Pearce makes it easy to secure your API by extracting headers and validating incoming data structures using the Validate trait.
+Pearce makes it easy to secure your API by extracting headers and inspecting incoming payloads.
 
 ```rust
-#[derive(Debug, Deserialize, Validate)]
-#[validate(schema(function = "Self::validate_identity"))]
+#[derive(Debug, Deserialize)]
 struct LoginData {
-    #[validate(email(message = "Invalid E-Mail address"))]
     email: Option<String>,
     login: Option<String>,
-    #[validate(length(min = 8, message = "Password too short"))]
     password: String,
-}
-
-impl LoginData {
-    fn validate_identity(data: &LoginData) -> Result<(), ValidationError> {
-        if data.email.is_none() && data.login.is_none() {
-            return Err(ValidationError::new("missing_identity")
-                .with_message("Provide either email or login".into()));
-        }
-        Ok(())
-    }
 }
 
 async fn handle_auth(headers: Headers, payload: Json<LoginData>) -> Response {
@@ -120,9 +106,8 @@ async fn handle_auth(headers: Headers, payload: Json<LoginData>) -> Response {
         return Response::forbidden().text("No bots allowed.");  // or ::new(403) or ::new(Status::Forbidden).
     }
 
-    // data validation
-    if let Err(e) = payload.validate() {
-        return Response::bad_entity().json(&format!("Validation failed: {e:?}"));
+    if payload.email.is_none() && payload.login.is_none() {
+        return Response::bad_entity().json(&"Provide either email or login");
     }
 
     let identity = payload.email.as_ref().or(payload.login.as_ref()).unwrap();

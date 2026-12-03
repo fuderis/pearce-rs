@@ -1,5 +1,5 @@
 #![cfg(feature = "server")]
-use pearce::{Headers, Json, Query, Response, Server, Validate, ValidationError};
+use pearce::{Headers, Json, Query, Response, Server};
 use serde::{Deserialize, Serialize};
 use tokio::time;
 
@@ -80,21 +80,32 @@ async fn handle_waiter() -> Response {
 // --- HEADERS & VALIDATION ---
 
 // The query data
-#[derive(Debug, Deserialize, Validate)]
-#[validate(schema(function = "Self::validate_identity"))]
+#[derive(Debug, Deserialize)]
 struct LoginData {
-    #[validate(email(message = "Invalid E-Mail address"))]
     email: Option<String>,
     login: Option<String>,
-    #[validate(length(min = 8, message = "Password too short"))]
     password: String,
 }
 
 impl LoginData {
-    fn validate_identity(data: &LoginData) -> StdResult<(), ValidationError> {
-        if data.email.is_none() && data.login.is_none() {
-            return Err(ValidationError::new("missing_identity")
-                .with_message("Provide either email or login".into()));
+    fn validate(&self) -> StdResult<(), String> {
+        if self.email.is_none() && self.login.is_none() {
+            return Err("Provide either email or login".to_string());
+        }
+
+        if let Some(email) = &self.email {
+            let trimmed = email.trim();
+            let valid_email = !trimmed.is_empty()
+                && trimmed.split_once('@').is_some_and(|(local, domain)| {
+                    !local.is_empty() && domain.contains('.') && !domain.ends_with('.')
+                });
+            if !valid_email {
+                return Err("Invalid E-Mail address".to_string());
+            }
+        }
+
+        if self.password.chars().count() < 8 {
+            return Err("Password too short".to_string());
         }
 
         Ok(())
@@ -111,7 +122,7 @@ async fn handle_auth(headers: Headers, payload: Json<LoginData>) -> Response {
 
     // validate login data
     if let Err(e) = payload.validate() {
-        return Response::new(422).json(&format!("Validation failed: {:?}", e));
+        return Response::new(422).json(&format!("Validation failed: {}", e));
     }
     let identity = payload.email.as_ref().or(payload.login.as_ref()).unwrap();
 
