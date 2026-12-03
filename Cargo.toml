@@ -39,7 +39,7 @@ full = ["server", "callback", "client", "rustls", "stream"]
 rustls = ["client", "reqwest/rustls"]
 native-tls = ["client", "reqwest/native-tls"]
 
-server = ["tokio/net", "dep:axum", "dep:urlencoding", "dep:validator", "dep:tower", "dep:hyper-util"]
+server = ["tokio/net", "dep:axum", "dep:urlencoding", "dep:tower", "dep:hyper-util"]
 callback = ["dep:dashmap"]
 
 client = ["dep:reqwest", "dep:hyper"]
